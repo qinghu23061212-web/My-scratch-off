@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>77的专属刮刮乐 💕</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    min-height:100dvh;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;
+    padding:18px;
+    background:radial-gradient(circle at 15% 0%,#fff3f8 0%,#ffe3ee 32%,#f2eaff 66%,#e8f2ff 100%);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    overflow:hidden;
+    user-select:none;
+    position:relative;
+  }
+
+  #bg{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0;}
+  .fh{
+    position:absolute;bottom:-50px;opacity:0;
+    animation:floatUp linear infinite;
+    will-change:transform,opacity;
+  }
+  @keyframes floatUp{
+    0%{transform:translateY(0) rotate(0deg) scale(1);opacity:0;}
+    12%{opacity:.9;}
+    85%{opacity:.35;}
+    100%{transform:translateY(-108vh) rotate(320deg) scale(1.15);opacity:0;}
+  }
+
+  .head{position:relative;z-index:1;text-align:center;}
+  h1{
+    margin:0 0 6px;
+    font-size:clamp(17px,4.8vw,21px);
+    letter-spacing:1.5px;
+    font-weight:800;
+    background:linear-gradient(95deg,#ff7aa8,#ff3d7f 45%,#9b5cff);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .sub{margin:0;font-size:12.5px;color:#c94f86;opacity:.75;letter-spacing:.5px;}
+
+  .card{
+    position:relative;z-index:1;
+    width:min(86vw,320px);
+    aspect-ratio:3/4;
+    border-radius:24px;
+    background:#fff;
+    box-shadow:
+      0 24px 46px -18px rgba(214,51,108,.55),
+      0 0 0 6px rgba(255,255,255,.78),
+      0 0 0 7px rgba(255,150,190,.35);
+    overflow:hidden;
+    touch-action:none;
+    transform:translateZ(0);
+  }
+
+  .prize{
+    position:absolute;inset:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;padding:30px 24px;text-align:center;
+    background:radial-gradient(circle at 50% 8%,#fffafd 0%,#ffeaf4 55%,#ffe0ef 100%);
+  }
+  .card.revealed .prize{animation:pop .6s cubic-bezier(.34,1.56,.64,1);}
+  @keyframes pop{
+    0%{transform:scale(.82);opacity:.4;}
+    60%{transform:scale(1.05);}
+    100%{transform:scale(1);}
+  }
+  .emoji{font-size:clamp(44px,13vw,58px);line-height:1;filter:drop-shadow(0 6px 10px rgba(255,120,170,.35));}
+  .ptitle{
+    font-size:clamp(18px,5.2vw,22px);font-weight:800;color:#d6336c;
+    letter-spacing:.5px;line-height:1.4;
+  }
+
+  #scratch{
+    position:absolute;inset:0;display:block;
+    border-radius:24px;
+    cursor:crosshair;
+    touch-action:none;
+    will-change:opacity,transform;
+  }
+
+  .btn{
+    position:relative;z-index:1;
+    margin-top:2px;
+    border:none;cursor:pointer;
+    padding:12px 30px;border-radius:999px;
+    font-size:14.5px;font-weight:700;letter-spacing:1px;color:#fff;
+    font-family:inherit;
+    background:linear-gradient(135deg,#ff7aa8,#ff3d7f);
+    box-shadow:0 10px 22px -8px rgba(255,61,127,.85);
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:active{transform:scale(.95);box-shadow:0 6px 14px -6px rgba(255,61,127,.8);}
+</style>
+</head>
+<body>
+
+<div id="bg"></div>
+
+<div class="head">
+  <h1>梦鹭的专属刮刮乐</h1>
+  <p class="sub">刮开涂层 💕</p>
+</div>
+
+<div class="card" id="card">
+  <div class="prize">
+    <div class="emoji" id="pEmoji">🎁</div>
+    <div class="ptitle" id="pTitle">奖品</div>
+  </div>
+  <canvas id="scratch"></canvas>
+</div>
+
+<button class="btn" id="resetBtn">再抽一次 🎲</button>
+
+<script>
+(function () {
+  /* ========== 奖品清单：只有名称，没有说明 ========== */
+  const PRIZES = [
+    { e: '💆‍♀️', t: 'SPA按摩放松券 ×1' },
+    { e: '🧥', t: '羽绒服一件' },
+    { e: '🍲', t: '小火锅一顿' },
+    { e: '💄', t: '化妆品心愿单品 ×1' },
+    { e: '🧴', t: '护肤套装一份' },
+    { e: '💅', t: '美甲一次，先赊着' },
+    { e: '👜', t: '包包一个' },
+    { e: '👟', t: '新鞋一双' },
+    { e: '🍫', t: '零食大礼包' },
+    { e: '☕', t: '保温杯一个' },
+    { e: '🔥', t: '暖手宝' },
+    { e: '😴', t: '蒸汽眼罩 + 助眠香薰' },
+    { e: '🧸', t: '毛绒抱枕' },
+    { e: '💍', t: '情侣手链' },
+    { e: '🪥', t: '电动牙刷' },
+    { e: '🧋', t: '奶茶代付券' },
+    { e: '📦', t: '惊喜盲盒 ×1' },
+    { e: '🔁', t: '再来一次' }
+  ];
+
+  const card    = document.getElementById('card');
+  const canvas  = document.getElementById('scratch');
+  const ctx     = canvas.getContext('2d', { willReadFrequently: true });
+  const pEmoji  = document.getElementById('pEmoji');
+  const pTitle  = document.getElementById('pTitle');
+  const resetBtn= document.getElementById('resetBtn');
+
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  let revealed = false, drawing = false, lastPt = null, lastIdx = -1, lastCheck = 0;
+
+  function pickPrize() {
+    let i;
+    do { i = Math.floor(Math.random() * PRIZES.length); }
+    while (PRIZES.length > 1 && i === lastIdx);
+    lastIdx = i;
+    return PRIZES[i];
+  }
+
+  function paintCover(w, h) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, w, h);
+
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0,   '#cfcfe0');
+    g.addColorStop(.35, '#f1f1f8');
+    g.addColorStop(.58, '#b9b9cd');
+    g.addColorStop(.78, '#ececf4');
+    g.addColorStop(1,   '#c4c4d6');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.globalAlpha = .3;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1;
+    for (let x = -h; x < w + h; x += 13) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x - h, h);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    for (let i = 0; i < 50; i++) {
+      ctx.beginPath();
+      ctx.arc(Math.random() * w, Math.random() * h, Math.random() * 1.8 + .4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(122,122,150,.92)';
+    ctx.font = `800 ${Math.round(w * 0.088)}px "PingFang SC","Microsoft YaHei",sans-serif`;
+    ctx.fillText('刮开有惊喜', w / 2, h / 2 - h * 0.02);
+
+    ctx.fillStyle = 'rgba(140,140,168,.8)';
+    ctx.font = `${Math.round(w * 0.04)}px "PingFang SC","Microsoft YaHei",sans-serif`;
+    ctx.fillText('✦ 用手指刮一刮 ✦', w / 2, h / 2 + h * 0.075);
+  }
+
+  function setup() {
+    const rect = card.getBoundingClientRect();
+    const w = Math.round(rect.width), h = Math.round(rect.height);
+    canvas.width  = Math.round(w * DPR);
+    canvas.height = Math.round(h * DPR);
+    canvas.style.width  = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    paintCover(w, h);
+    lastCheck = 0;
+  }
+
+  const RADIUS = 17;
+
+  function getPos(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  function dot(x, y) {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(x, y, RADIUS, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function line(a, b) {
+    const dist = Math.hypot(b.x - a.x, b.y - a.y);
+    const n = Math.max(1, Math.ceil(dist / 6));
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      const x = a.x + (b.x - a.x) * t;
+      const y = a.y + (b.y - a.y) * t;
+      ctx.moveTo(x + RADIUS, y);
+      ctx.arc(x, y, RADIUS, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  }
+
+  function progress() {
+    const now = performance.now();
+    if (now - lastCheck < 100) return;
+    lastCheck = now;
+
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let clear = 0, total = 0;
+    for (let i = 3; i < data.length; i += 64) {
+      total++;
+      if (data[i] < 32) clear++;
+    }
+    if (total && clear / total > 0.45) reveal();
+  }
+
+  function reveal() {
+    if (revealed) return;
+    revealed = true;
+    drawing = false;
+    canvas.style.transition = 'opacity .55s ease, transform .55s ease';
+    canvas.style.opacity = '0';
+    canvas.style.transform = 'scale(1.08)';
+    canvas.style.pointerEvents = 'none';
+    card.classList.add('revealed');
+  }
+
+  function newRound() {
+    const p = pickPrize();
+    pEmoji.textContent = p.e;
+    pTitle.textContent = p.t;
+
+    revealed = false;
+    drawing = false;
+    lastPt = null;
+    card.classList.remove('revealed');
+
+    canvas.style.transition = 'none';
+    canvas.style.opacity = '1';
+    canvas.style.transform = 'none';
+    canvas.style.pointerEvents = 'auto';
+
+    setup();
+  }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    if (revealed) return;
+    e.preventDefault();
+    drawing = true;
+    if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+    lastPt = getPos(e);
+    dot(lastPt.x, lastPt.y);
+    progress();
+  });
+
+  canvas.addEventListener('pointermove', function (e) {
+    if (!drawing || revealed) return;
+    e.preventDefault();
+    const p = getPos(e);
+    if (lastPt) line(lastPt, p);
+    lastPt = p;
+    progress();
+  }, { passive: false });
+
+  function endDraw() { drawing = false; lastPt = null; }
+  canvas.addEventListener('pointerup', endDraw);
+  canvas.addEventListener('pointercancel', endDraw);
+  canvas.addEventListener('pointerleave', endDraw);
+
+  resetBtn.addEventListener('click', newRound);
+
+  let rt;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () { if (!revealed) setup(); }, 200);
+  });
+
+  (function hearts() {
+    const bg = document.getElementById('bg');
+    const icons = ['💗', '💕', '🌸', '✨', '💖', '🎀'];
+    for (let i = 0; i < 16; i++) {
+      const s = document.createElement('span');
+      s.className = 'fh';
+      s.textContent = icons[i % icons.length];
+      s.style.left = (Math.random() * 100).toFixed(2) + '%';
+      s.style.fontSize = (11 + Math.random() * 15).toFixed(1) + 'px';
+      s.style.animationDuration = (11 + Math.random() * 9).toFixed(1) + 's';
+      s.style.animationDelay = (-Math.random() * 20).toFixed(1) + 's';
+      bg.appendChild(s);
+    }
+  })();
+
+  newRound();
+})();
+</script>
+</body>
+</html>
